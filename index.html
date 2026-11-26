@@ -1585,7 +1585,7 @@ tabsEl.addEventListener('click',function(e){
 mainEl.addEventListener('click',function(e){
   if(typeof state.cur!=='number') return;
   const chip=e.target.closest('.chipbtn');
-  if(chip){openGroup(state.cur,chip.dataset.group);return;}
+  if(chip && chip.dataset.group){openGroup(state.cur,chip.dataset.group);return;}
   const addg=e.target.closest('[data-addgroup]');
   if(addg){openGroupEditor();return;}
   const card=e.target.closest('.cardbtn');
