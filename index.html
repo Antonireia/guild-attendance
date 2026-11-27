@@ -169,7 +169,7 @@ body.big .knife{font-size:11px}
     <h2 id="mTitle">标题</h2>
     <div id="mBody"></div>
     <button class="btn" id="mClose">关闭</button>
-    <div class="credit">北极星制作（ID：11693）<br>为了更美好的世界与自我</div>
+    <div class="credit">北极星制作（ID：11693）</div>
   </div>
 </div>
 
@@ -751,24 +751,27 @@ function makePoster(mode){
   const gl=groupList();
   const W=1080,H=1400;
   const c=document.createElement('canvas'); c.width=W; c.height=H;
-  let x=null;
-  try{x=c.getContext('2d');}catch(e){}
+  let x=null; try{x=c.getContext('2d');}catch(e){}
   if(!x){alert('当前浏览器不支持生成图片');return;}
-  x.fillStyle='#0e1522'; x.fillRect(0,0,W,H);
+  x.fillStyle='#ffffff'; x.fillRect(0,0,W,H);
   x.textBaseline='top';
-  x.fillStyle='#e8eef7'; x.font='bold 44px sans-serif';
-  x.fillText((state.guild||'班组')+' · 第'+d+'天', 60, 64);
-  x.fillStyle='#8a9bb4'; x.font='28px sans-serif';
-  x.fillText(isFlow()?'累计总分数':'当日总分数', 60, 138);
-  x.fillStyle='#e8eef7'; x.font='bold 88px sans-serif';
-  x.fillText(fmt(s.total), 60, 176);
-  const pct=s.act? Math.round(s.ok/s.act*100):0;
-  x.fillStyle='#8a9bb4'; x.font='28px sans-serif';
-  x.fillText('达标', 60, 300);
-  x.fillStyle='#38bdf8'; x.font='bold 52px sans-serif';
-  x.fillText(s.ok+' / '+s.act+' 人 · '+pct+'%', 140, 286);
+  x.textAlign='left';
 
-  let y=410;
+  x.fillStyle='#0f172a'; x.font='bold 54px sans-serif';
+  x.fillText((state.guild||'班组')+' · 第'+d+'天', 72, 84);
+
+  x.fillStyle='#64748b'; x.font='30px sans-serif';
+  x.fillText(isFlow()?'累计总分数':'当日总分数', 72, 176);
+  x.fillStyle='#0f172a'; x.font='bold 110px sans-serif';
+  x.fillText(fmt(s.total), 66, 216);
+
+  const pct=s.act? Math.round(s.ok/s.act*100):0;
+  x.fillStyle='#0284c7'; x.font='bold 48px sans-serif';
+  x.fillText('达标 '+s.ok+' / '+s.act+' 人 · '+pct+'%', 72, 366);
+
+  x.strokeStyle='#e2e8f0'; x.lineWidth=2;
+  x.beginPath(); x.moveTo(72,452); x.lineTo(1008,452); x.stroke();
+
   let rows=[];
   if(mode==='score'){
     const sums={};
@@ -776,8 +779,8 @@ function makePoster(mode){
       if(isLeave(d,i)) return;
       const v=dayVal(d,i);
       if(v===null||v===undefined) return;
-      const c=classifyFor(d,v);
-      sums[c.key]=(sums[c.key]||0)+v;
+      const k=classifyFor(d,v).key;
+      sums[k]=(sums[k]||0)+v;
     });
     rows=gl.map(function(g,idx){return {name:g.name,val:sums[g.id]||0,color:g.color||groupColor(idx)};}).filter(function(r){return r.val>0;});
   }else{
@@ -786,19 +789,27 @@ function makePoster(mode){
     if(s.leave) rows.push({name:'请假',val:s.leave,color:'#f472b6'});
   }
   const maxN=Math.max.apply(null,rows.map(function(r){return r.val;}).concat([1]));
-  rows.forEach(function(r){
-    x.fillStyle='#9fb3c8'; x.font='30px sans-serif';
-    x.fillText(r.name, 60, y);
-    const bw=Math.round(470*r.val/maxN);
-    x.fillStyle=r.color;
-    x.fillRect(300, y+2, Math.max(bw,4), 34);
-    x.fillStyle='#e8eef7'; x.font='bold 28px sans-serif';
-    x.fillText(mode==='score'?fmt(r.val):String(r.val), 800, y);
-    y+=70;
+  const top=500, bottom=H-170;
+  const avail=bottom-top;
+  const step=rows.length? Math.min(140, Math.floor(avail/rows.length)) : 140;
+  const blockH=rows.length? (rows.length-1)*step+44 : 0;
+  const startY=top+Math.max(0,Math.floor((avail-blockH)/2));
+  const barX=370, barMax=420, barH=44;
+
+  rows.forEach(function(r,k){
+    const y=startY+k*step;
+    x.fillStyle='#334155'; x.font='38px sans-serif'; x.textAlign='left';
+    x.fillText(r.name, 72, y+(barH-38)/2);
+    x.fillStyle='#eef2f7'; x.fillRect(barX, y, barMax, barH);
+    const w=Math.round(barMax*(r.val/maxN));
+    x.fillStyle=r.color; x.fillRect(barX, y, Math.max(w,0), barH);
+    x.fillStyle='#0f172a'; x.font='bold 36px sans-serif'; x.textAlign='right';
+    x.fillText(mode==='score'?fmt(r.val):String(r.val), 1008, y+(barH-38)/2);
   });
-  x.fillStyle='#64748b'; x.font='24px sans-serif';
-  x.fillText('北极星制作（ID：11693）', 60, H-104);
-  x.fillText('为了更美好的世界与自我', 60, H-66);
+  x.textAlign='center';
+  x.fillStyle='#94a3b8'; x.font='24px sans-serif';
+  x.fillText('北极星制作（ID：11693）', W/2, H-92);
+  x.textAlign='left';
 
   try{
     const url=c.toDataURL('image/png');
