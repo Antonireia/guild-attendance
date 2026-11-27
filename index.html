@@ -107,6 +107,7 @@ input.sc:focus{outline:none;border-color:var(--accent)}
 .knife:disabled{opacity:.3}
 .btn{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font-size:14px;margin-top:8px}
 .btn.primary{background:var(--accent);color:#06202e;border-color:var(--accent);font-weight:700}
+.btn{text-decoration:none;text-align:center}
 .btn.danger{color:#ef4444;border-color:#fca5a5}
 body.light .btn.danger{color:#dc2626;border-color:#fca5a5}
 .bars{display:flex;gap:6px;align-items:flex-end;height:92px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
@@ -218,7 +219,7 @@ function dayVal(d,i){
   if(!isFlow()) return state.days[d][i];
   return hasData(d,i)? prefix(d,i) : null;
 }
-function okLine(d){return PASS*(isFlow()?Math.max(1,d):1);}
+function okLine(d){return PASS*Math.max(1,d||1);}
 const PALETTE=['#22c55e','#a78bfa','#3b82f6','#f59e0b','#ef4444','#14b8a6','#e879f9','#f472b6',
 '#84cc16','#06b6d4','#8b5cf6','#f97316','#ec4899','#10b981','#6366f1','#eab308',
 '#64748b','#0891b2','#c026d3','#dc2626','#65a30d','#0ea5e9','#d946ef','#78716c'];
@@ -249,7 +250,7 @@ function groupByKey(key){
   return null;
 }
 function classifyFor(d,v){
-  if(v===null||v===undefined||v==='') return {label:'待补充',knives:0,cls:'b-pending',key:'pending',bg:'#64748b',fg:'#ffffff'};
+  if(v===null||v===undefined||v==='') return {label:'未出刀',knives:0,cls:'b-zero',key:'zero',bg:'#94a3b8',fg:'#06121e'};
   const n=Number(v);
   if(!isFinite(n)||n<=0) return {label:'未出刀',knives:0,cls:'b-zero',key:'zero',bg:'#94a3b8',fg:'#06121e'};
   const mul=isFlow()?Math.max(1,d):1;
@@ -265,7 +266,7 @@ function classifyFor(d,v){
 }
 
 function classify(s){
-  if(s===null||s===undefined||s==='') return {label:'待补充',knives:0,cls:'b-pending',key:'pending'};
+  if(s===null||s===undefined||s==='') return {label:'未出刀',knives:0,cls:'b-zero',key:'zero'};
   const n=Number(s);
   if(!isFinite(n)||n<0) return {label:'异常',knives:0,cls:'b-pending',key:'pending'};
   if(n===0) return {label:'未出刀',knives:0,cls:'b-zero',key:'zero'};
@@ -382,17 +383,22 @@ function dayStats(d){
   const act=activeIdx();
   const s={rec:0,ok:0,zero:0,pend:0,total:0,counts:{}};
   s.leave=0;
-  act.forEach(i=>{
+  act.forEach(function(i){
     const v=dayVal(d,i);
+    const inc=state.days[d][i];
     if(isLeave(d,i)){
       s.leave++;
       if(v!==null&&v!==undefined){s.rec++; s.total+=v;}
       return;
     }
-    if(v===null||v===undefined){s.pend++;return;}
-    s.rec++; s.total+=v;
-    if(v>=okLine(d)) s.ok++;
-    if(v===0){s.zero++;return;}
+    if(v!==null&&v!==undefined){
+      s.total+=v;
+      const cum=isFlow()? v : prefix(d,i);
+      if(cum>=okLine(d)) s.ok++;
+    }
+    const eff=isFlow()?inc:v;
+    if(eff===null||eff===undefined||eff===0){ s.zero++; return; }
+    s.rec++;
     const c=classifyFor(d,v);
     s.counts[c.key]=(s.counts[c.key]||0)+1;
   });
@@ -498,13 +504,13 @@ function summaryHTML(d){
   h+='<div class="cards">';
   h+='<button class="card cardbtn" data-card="ok"><div class="k">达标（≥'+fmt(okLine(d))+'）<span class="caret">›</span></div><div class="v">'+s.ok+' <small>/ '+s.act+' 人 · '+pct+'%</small></div></button>';
   h+='<button class="card cardbtn" data-card="total"><div class="k">'+(isFlow()?'累计总分':'当日总分')+'<span class="caret">›</span></div><div class="v">'+fmt(s.total)+'</div></button>';
-  h+='<button class="card cardbtn" data-card="miss"><div class="k">未出刀 / 待补<span class="caret">›</span></div><div class="v">'+s.zero+' / '+s.pend+'</div></button>';
+  h+='<button class="card cardbtn" data-card="miss"><div class="k">未出刀<span class="caret">›</span></div><div class="v">'+s.zero+'</div></button>';
   h+='<button class="card cardbtn" data-card="rec"><div class="k">已录入 / 名单<span class="caret">›</span></div><div class="v">'+s.rec+' <small>/ '+s.act+' 人</small></div></button>';
   h+='</div>';
   h+='<div class="chips">';
   const gl=groupList();
   gl.forEach(function(g,idx){ h+=chipBtn(g.id,g.name,s.counts[g.id]||0,g.color||groupColor(idx)); });
-  h+=chipBtn('zero','未出刀',s.zero,'#94a3b8')+chipBtn('pending','待补充',s.pend,'#64748b');
+  h+=chipBtn('zero','未出刀',s.zero,'#94a3b8');
   if(s.leave) h+=chipBtn('leave','请假',s.leave,'#f472b6');
   h+='<button class="chip addchip" data-addgroup="1" title="添加/管理分组">＋</button>';
   h+='</div>';
@@ -526,8 +532,8 @@ function renderDay(d,flow){
      '</select></div>';
   if(!activeIdx().length) h+='<p class="hint" style="color:var(--accent);font-size:12px">点击下面的「空位」即可添加班组员昵称（最多 50 位）。或滑动到最下面，使用批量粘贴录入功能。</p>';
   h+='<p class="hint">'+(flow?
-    '这里填的是累计分（不清零，持续累积）。<br>空白=待补充，填0=未出刀，点（空位）可改昵称，点分组可看名单。<br>点「+刀」加一刀满（在设置中设定具体数值），长按「+刀」可自定义加减分，「+刀」每天最多3次。'
-    :'空白=待补充，填0=未出刀，点（空位）可改昵称，点分组可看名单。<br>点「+刀」加一刀满（在设置中设定具体数值），长按「+刀」可自定义加减分，「+刀」每天最多3次。')+'</p>';
+    '这里填的是累计分（不清零，持续累积）。<br>空白或 0 = 未出刀，点（空位）可改昵称，点分组可看名单。<br>点「+刀」加一刀满（在设置中设定具体数值），长按「+刀」可自定义加减分，「+刀」每天最多3次。'
+    :'空白或 0 = 未出刀，点（空位）可改昵称，点分组可看名单。<br>点「+刀」加一刀满（在设置中设定具体数值），长按「+刀」可自定义加减分，「+刀」每天最多3次。')+'</p>';
   h+='<ul class="list" id="list">';
   const order=[];
   for(let k=0;k<SLOTS;k++) order.push(k);
@@ -652,7 +658,7 @@ function openGroupEditor(){
       '<button class="gdel" title="删除">✕</button></div>';
   });
   openModal('分组设置',
-    '<p class="small">每行：组名 + 分数下限（≥ 这个分数就归入这一组），从高到低依次匹配。「未出刀」「待补充」是固定的，不用配。</p>'+
+    '<p class="small">每行：组名 + 分数下限（≥ 这个分数就归入这一组），从高到低依次匹配。「未出刀」是固定的，不用配。</p>'+
     '<div id="gList">'+rows+'</div>'+
     '<button class="btn" id="gAdd">＋ 新增分组</button>'+
     '<button class="btn primary" id="gSave">保存分组</button>');
@@ -721,7 +727,7 @@ function openPerson(i){
     const lv=isLeave(d,i);
     let label='',color='#8a9bb4';
     if(lv){ label='请假'; color='#f472b6'; leaved++; }
-    else if(v===null||v===undefined){ label='待补充'; color='#64748b'; }
+    else if(v===null||v===undefined){ label='未出刀'; color='#94a3b8'; }
     else {
       const c=classify(v);
       label=c.label;
@@ -777,7 +783,6 @@ function makePoster(mode){
   }else{
     rows=gl.map(function(g,idx){return {name:g.name,val:s.counts[g.id]||0,color:g.color||groupColor(idx)};});
     rows.push({name:'未出刀',val:s.zero,color:'#94a3b8'});
-    rows.push({name:'待补充',val:s.pend,color:'#64748b'});
     if(s.leave) rows.push({name:'请假',val:s.leave,color:'#f472b6'});
   }
   const maxN=Math.max.apply(null,rows.map(function(r){return r.val;}).concat([1]));
@@ -1121,7 +1126,8 @@ function filterList(){
     if(ok && unmetOnly && typeof dd==='number'){
       const v=dayVal(dd,i);
       const lv=isLeave(dd,i);
-      const unmet=lv?false:(v===null||v===undefined||v===0||v<okLine(dd));
+      const cmp=(isFlow()||typeof dd!=='number')? v : (hasData(dd,i)? prefix(dd,i) : null);
+      const unmet=lv?false:(cmp===null||cmp===undefined||cmp<okLine(dd));
       ok=unmet;
     }
     r.classList.toggle('hide',!ok);
@@ -1172,13 +1178,15 @@ function collect(d,fn){
 
 function openGroup(d,key){
   const items=collect(d,function(v,i_leave){
-    if(key==='zero') return v!==null&&v!==undefined&&v===0;
-    if(key==='pending') return v===null||v===undefined;
+    if(key==='zero'){
+      const eff=isFlow()? state.days[d][i_leave] : v;
+      return eff===null||eff===undefined||eff===0;
+    }
     if(key==='leave') return isLeave(d,i_leave);
     return classifyFor(d,v).key===key;
   });
   items.forEach(function(o){ if(o.v!==null&&o.v!==undefined&&o.v>=okLine(d)) o.color='#22c55e'; });
-  openModal((key==='zero'?'未出刀':key==='leave'?'请假':key==='pending'?'待补充':(groupByKey(key)?groupByKey(key).g.name:'其他'))+' · 第'+d+'天',
+  openModal((key==='zero'?'未出刀':key==='leave'?'请假':(groupByKey(key)?groupByKey(key).g.name:'其他'))+' · 第'+d+'天',
     '<p class="small">第'+d+'天 · '+items.length+' 人'+(items.length?'，点一行人可直接跳到名单对应位置':'')+'。</p>'+
     listRowsHTML(items,'这一组暂时没有人'));
   bindJump();
@@ -1189,11 +1197,10 @@ function groupSegments(d,mode){
   const gl=groupList();
   const segs=gl.map(function(g,idx){return {key:g.id,label:g.name,color:g.color||groupColor(idx),value:0,people:0};});
   segs.push({key:'zero',label:'未出刀',color:'#94a3b8',value:0,people:0});
-  segs.push({key:'pending',label:'待补充',color:'#64748b',value:0,people:0});
   act.forEach(function(i){
     if(isLeave(d,i)) return;
     const v=dayVal(d,i);
-    const key=(v===null||v===undefined)?'pending':(v===0?'zero':classifyFor(d,v).key);
+    const key=(v===null||v===undefined||v===0)?'zero':classifyFor(d,v).key;
     const seg=segs.filter(function(x){return x.key===key;})[0];
     if(!seg) return;
     seg.people++;
@@ -1239,7 +1246,7 @@ function openCard(d,key){
     openModal('当日总分 · 第'+d+'天',
       '<div class="seg"><button data-mode="people" class="on">按人数</button><button data-mode="score">按分数</button></div>'+
       '<div id="pieBox">'+pieHTML(d,'people')+'</div>'+
-      '<p class="small">按人数=各组人数占比；按分数=各组贡献的伤害占比（待补充没有分数，不计入）。</p>');
+      '<p class="small">按人数=各组人数占比；按分数=各组贡献的伤害占比（未出刀没有分数，不计入）。</p>');
     mBody.querySelectorAll('.seg button').forEach(function(btn){
       btn.onclick=function(){
         mBody.querySelectorAll('.seg button').forEach(function(x){x.classList.remove('on');});
@@ -1250,7 +1257,11 @@ function openCard(d,key){
     return;
   }
   if(key==='ok'){
-    const items=collect(d,function(v){return true;});
+    const items=activeIdx().map(function(i){
+      const raw=dayVal(d,i);
+      const v=isFlow()? raw : (hasData(d,i)? prefix(d,i) : null);
+      return {i:i,v:v};
+    }).sort(function(a,b){return (b.v||0)-(a.v||0);});
     let okN=0;
     items.forEach(function(o){
       if(isLeave(d,o.i)){o.color='#94a3b8';o.sym='休';return;}
@@ -1270,11 +1281,13 @@ function openCard(d,key){
     return;
   }
   if(key==='miss'){
-    const zero=collect(d,function(v,i){return !isLeave(d,i)&&v===0;});
-    const pend=collect(d,function(v,i){return !isLeave(d,i)&&(v===null||v===undefined);});
-    openModal('未出刀 / 待补充 · 第'+d+'天',
-      '<p class="small">未出刀 '+zero.length+' 人</p>'+listRowsHTML(zero,'没有未出刀的人')+
-      '<p class="small" style="margin-top:12px">待补充 '+pend.length+' 人</p>'+listRowsHTML(pend,'没有待补充的人',false));
+    const zero=collect(d,function(v,i){
+      if(isLeave(d,i)) return false;
+      const eff=isFlow()? state.days[d][i] : v;
+      return eff===null||eff===undefined||eff===0;
+    });
+    openModal('未出刀 · 第'+d+'天',
+      '<p class="small">共 '+zero.length+' 人</p>'+listRowsHTML(zero,'没有未出刀的人'));
     bindJump();
   }
 }
@@ -1317,7 +1330,7 @@ function renderLog(){
 
 /* ---------- cumulative ---------- */
 function renderCum(){
-  const upto=(state.mode==='flow')? Math.max(1,Math.min(DAYS,state.day||1)) : DAYS;
+  const upto=Math.max(1,Math.min(DAYS,(state.day||1)));
   const act=activeIdx();
   const rows=act.map(i=>{
     let total=0,knives=0,okDays=0,rec=0,leaved=0;
@@ -1331,6 +1344,7 @@ function renderCum(){
     return {i:i,name:state.names[i],total:total,knives:knives,ok:okDays,rec:rec,leave:leaved};
   }).sort((a,b)=>b.total-a.total);
 
+  const activeDays=upto;
   const grand=rows.reduce((a,r)=>a+r.total,0);
   const gknife=rows.reduce((a,r)=>a+r.knives,0);
   const gok=rows.reduce((a,r)=>a+r.ok,0);
@@ -1339,7 +1353,7 @@ function renderCum(){
   h+='<div class="cards">';
   h+='<div class="card"><div class="k">'+(upto===DAYS?'7天总分数':'前 '+upto+' 天总分数')+'</div><div class="v">'+fmt(grand)+'</div></div>';
   h+='<div class="card"><div class="k">总出刀</div><div class="v">'+gknife+' <small>刀</small></div></div>';
-  h+='<div class="card"><div class="k">全员等效出刀（人均）</div><div class="v">'+(rows.length?(grand/FULL/rows.length).toFixed(2):'0.00')+' <small>刀/人</small></div></div>';
+  h+='<div class="card"><div class="k">全员等效出刀（人均/天）</div><div class="v">'+(rows.length?(grand/FULL/rows.length/activeDays).toFixed(2):'0.00')+' <small>刀/人/天</small></div></div>';
   h+='<div class="card"><div class="k">成员</div><div class="v">'+rows.length+' <small>/ '+SLOTS+'</small></div></div>';
   h+='</div>';
 
@@ -1350,7 +1364,7 @@ function renderCum(){
     h+='<tr data-person="'+r.i+'" style="cursor:pointer"><td>'+(idx+1)+'</td><td>'+r.name+((state.notes&&state.notes[r.i])?' <span class="note">'+esc(state.notes[r.i])+'</span>':'')+'</td><td>'+fmt(r.total)+'</td><td>'+r.knives+'</td><td>'+eq+'</td><td>'+r.ok+'</td><td>'+(r.leave||'')+'</td></tr>';
   });
   h+='</tbody></table></div>';
-  h+='<p class="hint">'+(state.mode==='flow'?('统计截至<b>第 '+upto+' 天</b>（点 ＋1 天后自动往后算）'):('统计全部 '+DAYS+' 天'))+'；等效满刀 = 总分 ÷ 14,684；达标 = 当日 ≥'+fmt(PASS)+'。点「设置」可导出 CSV。</p>';
+  h+='<p class="hint">统计截止第 '+upto+' 天。</p>';
   mainEl.innerHTML=h;
   mainEl.querySelectorAll('tr[data-person]').forEach(function(tr){
     tr.onclick=function(){openPerson(+tr.dataset.person);};
@@ -1372,7 +1386,7 @@ function openModal(title,html){
 function openPaste(d){
   openModal('批量录入 · 第'+d+'天',
     '<textarea id="pasteBox" rows="10" placeholder="每行一个，例如：\n张三 29368\n④李四44052\n王五 14684+13767\n赵六 0"></textarea>'+
-    '<p class="small">支持「名字+分数」「名字 分数」「多刀相加」，序号可带可不带；没写分数的人会记为待补充。</p>'+
+    '<p class="small">支持「名字+分数」「名字 分数」「多刀相加」，序号可带可不带；没写分数的人会记为未出刀。</p>'+
     '<button class="btn primary" id="doPaste">写入第'+d+'天</button>');
   document.getElementById('doPaste').onclick=function(){
     const text=document.getElementById('pasteBox').value;
@@ -1413,6 +1427,7 @@ document.getElementById('btnSetting').onclick=function(){
       '<button data-big="1"'+(state.big?' class="on"':'')+'>大字号</button>'+
     '</div>'+
     '<button class="btn primary" id="saveCfg">保存</button>'+
+    '<a class="btn" href="manual.html" target="_blank" rel="noopener">使用手册</a>'+
     '<button class="btn" id="exportCsv">导出 CSV</button>'+
     '<button class="btn" id="importNames">批量导入名单</button>'+
     '<button class="btn" id="exportBak">导出备份（名单/分组/备注/分数）</button>'+
