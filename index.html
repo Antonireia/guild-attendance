@@ -265,6 +265,16 @@ function classifyFor(d,v){
   return {label:'未分组',knives:kn,cls:'b-pending',key:'other',bg:'#64748b',fg:'#ffffff'};
 }
 
+function noUpdateToday(d,i){
+  if(!isFlow()) return false;
+  const inc=state.days[d][i];
+  return inc===null||inc===undefined||inc===0;
+}
+function statusFor(d,i){
+  if(noUpdateToday(d,i)) return {label:'未出刀',knives:0,cls:'b-zero',key:'zero',bg:'#94a3b8',fg:'#06121e'};
+  return classifyFor(d,dayVal(d,i));
+}
+
 function classify(s){
   if(s===null||s===undefined||s==='') return {label:'未出刀',knives:0,cls:'b-zero',key:'zero'};
   const n=Number(s);
@@ -554,7 +564,7 @@ function renderDay(d,flow){
   order.forEach(function(i){
     const name=state.names[i];
     const v=dayVal(d,i);
-    const c=classifyFor(d,v);
+    const c=name?statusFor(d,i):classifyFor(d,v);
     const dis=name?'':' disabled';
     h+='<li class="row'+(name?'':' empty')+'" data-i="'+i+'">';
     h+='<span class="idx">'+(i+1)+'</span>';
@@ -1118,7 +1128,7 @@ function updateRow(d,i){
   const bd=document.getElementById('bd'+i);
   const btn=document.querySelector('#list button.knife[data-knife="'+i+'"]');
   const v=dayVal(d,i);
-  const c=classifyFor(d,v);
+  const c=state.names[i]?statusFor(d,i):classifyFor(d,v);
   if(bd){bd.className='bd'; bd.style.background=c.bg; bd.style.color=c.fg; bd.textContent=c.label;}
   if(btn) btn.disabled=!state.names[i];
 }
@@ -1194,7 +1204,7 @@ function openGroup(d,key){
       return eff===null||eff===undefined||eff===0;
     }
     if(key==='leave') return isLeave(d,i_leave);
-    return classifyFor(d,v).key===key;
+    return statusFor(d,i_leave).key===key;
   });
   items.forEach(function(o){ if(o.v!==null&&o.v!==undefined&&o.v>=okLine(d)) o.color='#22c55e'; });
   openModal((key==='zero'?'未出刀':key==='leave'?'请假':(groupByKey(key)?groupByKey(key).g.name:'其他'))+' · 第'+d+'天',
@@ -1211,11 +1221,11 @@ function groupSegments(d,mode){
   act.forEach(function(i){
     if(isLeave(d,i)) return;
     const v=dayVal(d,i);
-    const key=(v===null||v===undefined||v===0)?'zero':classifyFor(d,v).key;
+    const key=(v===null||v===undefined||v===0)?'zero':statusFor(d,i).key;
     const seg=segs.filter(function(x){return x.key===key;})[0];
     if(!seg) return;
     seg.people++;
-    if(mode==='score' && v!==null&&v!==undefined) seg.value+=v;
+    if(mode==='score' && key!=='zero' && v!==null&&v!==undefined) seg.value+=v;
   });
   if(mode!=='score') segs.forEach(function(x){x.value=x.people;});
   return segs;
